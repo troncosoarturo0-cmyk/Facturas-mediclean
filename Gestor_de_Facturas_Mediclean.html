@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mediclean - Gestor de Facturas</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fuente Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        clinic: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            500: '#0ea5e9',
+                            600: '#0284c7',
+                            700: '#0369a1',
+                            800: '#075985',
+                            900: '#0c4a6e',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        /* Animaciones suaves para modales y notificaciones */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.97); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .animate-fade-in { animation: fadeIn 0.2s ease-out forwards; }
+        /* Scrollbar personalizada */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Barra de navegación superior -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <!-- Logo y Título -->
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-clinic-500 to-clinic-700 flex items-center justify-center text-white shadow-sm">
+                        <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-lg font-bold text-slate-900 leading-tight">Mediclean Facturas</h1>
+                        <p class="text-xs text-slate-500 font-medium hidden sm:block">Control Administrativo Multi-Sucursal</p>
+                    </div>
+                </div>
+
+                <!-- Acciones de cabecera -->
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <span id="connectionStatus" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600">
+                        <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span> Conectando...
+                    </span>
+                    <button onclick="openSettingsModal()" class="p-2.5 rounded-xl text-slate-600 hover:text-clinic-700 hover:bg-clinic-50 transition-colors border border-transparent hover:border-clinic-100" title="Configurar sucursales">
+                        <i data-lucide="settings" class="w-5 h-5"></i>
+                    </button>
+                    <button onclick="openInvoiceModal()" class="inline-flex items-center gap-2 bg-clinic-600 hover:bg-clinic-700 text-white px-4 py-2.5 rounded-xl font-medium text-sm shadow-sm hover:shadow transition-all active:scale-95">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        <span>Nueva Factura</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Contenido principal -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+
+        <!-- Panel Superior (Dashboard) -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- Total Pagado -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-sm font-medium text-slate-500">Total Pagado</span>
+                    <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                        <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                    </div>
+                </div>
+                <p id="statTotalPaid" class="text-2xl font-bold text-slate-900 tracking-tight">$0</p>
+                <p id="statCountPaid" class="text-xs font-medium text-emerald-600 mt-1">0 facturas pagadas</p>
+            </div>
+
+            <!-- Total Pendiente -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-sm font-medium text-slate-500">Total Por Pagar</span>
+                    <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                        <i data-lucide="clock" class="w-5 h-5"></i>
+                    </div>
+                </div>
+                <p id="statTotalPending" class="text-2xl font-bold text-slate-900 tracking-tight">$0</p>
+                <p id="statCountPending" class="text-xs font-medium text-amber-600 mt-1">0 facturas por pagar</p>
+            </div>
+
+            <!-- Total Registradas -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-sm font-medium text-slate-500">Total Facturas</span>
+                    <div class="w-9 h-9 rounded-xl bg-clinic-50 text-clinic-600 flex items-center justify-center">
+                        <i data-lucide="layers" class="w-5 h-5"></i>
+                    </div>
+                </div>
+                <p id="statTotalAmount" class="text-2xl font-bold text-slate-900 tracking-tight">$0</p>
+                <p id="statTotalCount" class="text-xs font-medium text-slate-500 mt-1">0 documentos en total</p>
+            </div>
+
+            <!-- Desglose rápido por sucursal -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-sm font-medium text-slate-500">Por Sucursal (Pagado / Pend.)</span>
+                    <div class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                        <i data-lucide="building-2" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div class="space-y-2 mt-1">
+                    <div class="flex items-center justify-between text-xs">
+                        <span class="font-medium text-sky-700 bg-sky-50 px-2 py-0.5 rounded-md truncate max-w-[110px]" id="dashBranch1Name">Recoleta</span>
+                        <span id="dashBranch1Stats" class="font-semibold text-slate-700">$0 / $0</span>
+                    </div>
+                    <div class="flex items-center justify-between text-xs">
+                        <span class="font-medium text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md truncate max-w-[110px]" id="dashBranch2Name">Puente Alto</span>
+                        <span id="dashBranch2Stats" class="font-semibold text-slate-700">$0 / $0</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Barra de Filtros y Búsqueda -->
+        <section class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+            <div class="flex flex-col lg:flex-row gap-3 lg:items-center justify-between">
+                <!-- Buscador -->
+                <div class="relative flex-1 max-w-md">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="searchInput" oninput="applyFilters()" placeholder="Buscar por N° de factura o detalle..." 
+                        class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-clinic-500/20 focus:border-clinic-500 transition-all">
+                </div>
+
+                <!-- Selectores de filtro -->
+                <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                    <!-- Filtro Sucursal -->
+                    <div class="flex items-center bg-slate-100 p-1 rounded-xl">
+                        <button onclick="setBranchFilter('all')" id="btnBranchAll" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-white text-slate-900 shadow-sm">Todas</button>
+                        <button onclick="setBranchFilter('s1')" id="btnBranchS1" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-all text-slate-600 hover:text-slate-900 truncate max-w-[120px]">Recoleta</button>
+                        <button onclick="setBranchFilter('s2')" id="btnBranchS2" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-all text-slate-600 hover:text-slate-900 truncate max-w-[120px]">Puente Alto</button>
+                    </div>
+
+                    <!-- Filtro Estado (Pestañas rápidas) -->
+                    <div class="flex items-center bg-slate-100 p-1 rounded-xl">
+                        <button onclick="setStatusFilter('all')" id="btnStatusAll" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-white text-slate-900 shadow-sm">Todas</button>
+                        <button onclick="setStatusFilter('pendiente')" id="btnStatusPending" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-all text-slate-600 hover:text-amber-700">Por pagar</button>
+                        <button onclick="setStatusFilter('pagada')" id="btnStatusPaid" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-all text-slate-600 hover:text-emerald-700">Pagadas</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Tabla / Lista de Facturas -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50/80 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                            <th class="px-5 py-3.5">N° Factura / Detalle</th>
+                            <th class="px-5 py-3.5">Sucursal</th>
+                            <th class="px-5 py-3.5">Emisión / Pago</th>
+                            <th class="px-5 py-3.5 text-right">Monto (CLP)</th>
+                            <th class="px-5 py-3.5 text-center">Estado</th>
+                            <th class="px-5 py-3.5 text-center">Comprobante</th>
+                            <th class="px-5 py-3.5 text-right">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="invoicesTableBody" class="divide-y divide-slate-100 text-sm">
+                        <!-- Cargando... -->
+                        <tr>
+                            <td colspan="7" class="px-5 py-12 text-center text-slate-400">
+                                <div class="inline-flex items-center gap-2">
+                                    <i data-lucide="loader-2" class="w-5 h-5 animate-spin text-clinic-600"></i>
+                                    <span>Cargando facturas...</span>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <!-- Estado vacío -->
+            <div id="emptyState" class="hidden py-14 px-4 text-center">
+                <div class="w-16 h-16 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                    <i data-lucide="file-x-2" class="w-8 h-8"></i>
+                </div>
+                <h3 class="text-base font-semibold text-slate-800">No se encontraron facturas</h3>
+                <p class="text-sm text-slate-500 mt-1 max-w-sm mx-auto">Prueba ajustando los filtros de búsqueda o registra una nueva factura de Mediclean.</p>
+                <button onclick="openInvoiceModal()" class="mt-4 inline-flex items-center gap-2 bg-clinic-50 hover:bg-clinic-100 text-clinic-700 px-4 py-2 rounded-xl text-sm font-medium transition-colors">
+                    <i data-lucide="plus" class="w-4 h-4"></i> Registrar primera factura
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer simple -->
+    <footer class="py-4 text-center text-xs text-slate-400 border-t border-slate-200 bg-white mt-auto">
+        Mediclean Gestor Administrativo • Los datos se guardan automáticamente en la nube
+    </footer>
+
+    <!-- ==================== MODAL: NUEVA / EDITAR FACTURA ==================== -->
+    <div id="invoiceModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 animate-fade-in overflow-hidden my-8">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/50">
+                <h2 id="invoiceModalTitle" class="text-lg font-bold text-slate-900">Nueva Factura</h2>
+                <button onclick="closeInvoiceModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200/50 transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="invoiceForm" onsubmit="handleInvoiceSubmit(event)" class="p-6 space-y-4">
+                <input type="hidden" id="editInvoiceId">
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">N° de Factura *</label>
+                        <input type="text" id="invNumber" required placeholder="Ej: F-1234" 
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-clinic-500/20 focus:border-clinic-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Sucursal *</label>
+                        <select id="invBranch" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-clinic-500/20 focus:border-clinic-500">
+                            <option value="s1" id="optBranchS1">Recoleta</option>
+                            <option value="s2" id="optBranchS2">Puente Alto</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Monto en CLP ($) *</label>
+                        <input type="number" id="invAmount" required min="1" step="1" placeholder="Ej: 150000" 
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-clinic-500/20 focus:border-clinic-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Fecha de Emisión *</label>
+                        <input type="date" id="invIssueDate" required 
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-clinic-500/20 focus:border-clinic-500">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Descripción o detalle breve</label>
+                    <input type="text" id="invDesc" placeholder="Ej: Insumos de limpieza clínica, alcohol gel..." 
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-clinic-500/20 focus:border-clinic-500">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Estado *</label>
+                        <select id="invStatus" onchange="togglePaymentFields()" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-clinic-500/20 focus:border-clinic-500">
+                            <option value="pendiente">Por pagar (pendiente)</option>
+                            <option value="pagada">Pagada</option>
+                        </select>
+                    </div>
+                    <div id="paymentDateWrapper" class="hidden">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Fecha de Pago</label>
+                        <input type="date" id="invPaymentDate" 
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-clinic-500/20 focus:border-clinic-500">
+                    </div>
+                </div>
+
+                <!-- Carga de comprobante -->
+                <div class="pt-2 border-t border-slate-100">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="text-xs font-semibold text-slate-700">Comprobante de pago (PNG, JPG o PDF)</label>
+                        <span class="text-[11px] text-amber-600 font-medium">Máx. recomendado: 700 KB</span>
+                    </div>
+                    <label class="flex flex-col items-center justify-center w-full h-24 border-2 border-dashed border-slate-300 rounded-xl cursor-pointer bg-slate-50 hover:bg-clinic-50/50 hover:border-clinic-400 transition-all">
+                        <div class="flex flex-col items-center justify-center py-3 px-4 text-center">
+                            <i data-lucide="upload-cloud" class="w-6 h-6 text-slate-400 mb-1"></i>
+                            <p id="fileLabelText" class="text-xs text-slate-600 font-medium">Haz clic para adjuntar comprobante</p>
+                            <p id="fileSizeText" class="text-[11px] text-slate-400 mt-0.5">Opcional si aún está pendiente</p>
+                        </div>
+                        <input id="invFile" type="file" accept="image/png,image/jpeg,application/pdf" class="hidden" onchange="handleFileSelect(event, 'modal')">
+                    </label>
+                    <div id="removeFileWrapper" class="hidden mt-2 flex justify-end">
+                        <button type="button" onclick="clearSelectedFile()" class="text-xs text-rose-600 hover:underline font-medium">Quitar archivo adjunto</button>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-100">
+                    <button type="button" onclick="closeInvoiceModal()" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition-colors">
+                        Cancelar
+                    </button>
+                    <button type="submit" id="saveInvoiceBtn" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-clinic-600 hover:bg-clinic-700 shadow-sm transition-all">
+                        <i data-lucide="save" class="w-4 h-4"></i>
+                        <span>Guardar Factura</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: MARCAR COMO PAGADA RÁPIDO ==================== -->
+    <div id="payModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 animate-fade-in overflow-hidden">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-emerald-50/50">
+                <div class="flex items-center gap-2 text-emerald-800">
+                    <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-600"></i>
+                    <h2 class="text-base font-bold">Registrar Pago de Factura</h2>
+                </div>
+                <button onclick="closePayModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200/50">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form onsubmit="handleQuickPay(event)" class="p-6 space-y-4">
+                <input type="hidden" id="payInvoiceId">
+                <p id="payInvoiceInfo" class="text-sm text-slate-600 bg-slate-50 p-3 rounded-xl border border-slate-200"></p>
+                
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Fecha de Pago *</label>
+                    <input type="date" id="quickPayDate" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500">
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="text-xs font-semibold text-slate-700">Subir Comprobante (opcional)</label>
+                        <span class="text-[11px] text-amber-600">Máx. 700 KB</span>
+                    </div>
+                    <label class="flex flex-col items-center justify-center w-full h-24 border-2 border-dashed border-emerald-200 rounded-xl cursor-pointer bg-emerald-50/30 hover:bg-emerald-50 transition-all">
+                        <i data-lucide="upload" class="w-5 h-5 text-emerald-600 mb-1"></i>
+                        <p id="quickPayFileLabel" class="text-xs text-slate-600 font-medium">Seleccionar imagen o PDF</p>
+                        <input id="quickPayFile" type="file" accept="image/png,image/jpeg,application/pdf" class="hidden" onchange="handleFileSelect(event, 'quick')">
+                    </label>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="closePayModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">Cancelar</button>
+                    <button type="submit" id="confirmPayBtn" class="px-5 py-2 rounded-xl text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition-all">
+                        Confirmar Pago
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: VISTA PREVIA DE COMPROBANTE ==================== -->
+    <div id="previewModal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-3xl w-full shadow-2xl border border-slate-200 animate-fade-in overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+                <div>
+                    <h2 class="text-base font-bold text-slate-900">Comprobante de Pago</h2>
+                    <p id="previewSubtitle" class="text-xs text-slate-500"></p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <a id="downloadReceiptLink" href="#" download="comprobante" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-clinic-600 hover:bg-clinic-700 text-white transition-colors">
+                        <i data-lucide="download" class="w-3.5 h-3.5"></i> Descargar
+                    </a>
+                    <button onclick="closePreviewModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+            <div id="previewContent" class="p-4 bg-slate-100 flex-1 overflow-auto flex items-center justify-center min-h-[300px]">
+                <!-- Imagen o vista PDF -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: CONFIGURACIÓN DE SUCURSALES ==================== -->
+    <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 animate-fade-in overflow-hidden">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/50">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="building-2" class="w-5 h-5 text-clinic-600"></i>
+                    <h2 class="text-base font-bold text-slate-900">Configurar Sucursales</h2>
+                </div>
+                <button onclick="closeSettingsModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200/50">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form onsubmit="saveSettings(event)" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nombre Sucursal 1 (Badge Azul)</label>
+                    <input type="text" id="cfgBranch1" required maxlength="30" placeholder="Ej: Recoleta" 
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-clinic-500/20 focus:border-clinic-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nombre Sucursal 2 (Badge Púrpura)</label>
+                    <input type="text" id="cfgBranch2" required maxlength="30" placeholder="Ej: Puente Alto" 
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-clinic-500/20 focus:border-clinic-500">
+                </div>
+                <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="closeSettingsModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">Cancelar</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl text-sm font-semibold text-white bg-clinic-600 hover:bg-clinic-700 shadow-sm">Guardar Nombres</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: CONFIRMACIÓN DE ELIMINACIÓN ==================== -->
+    <div id="deleteModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full shadow-2xl border border-slate-200 animate-fade-in p-6 text-center">
+            <div class="w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-3">
+                <i data-lucide="trash-2" class="w-6 h-6"></i>
+            </div>
+            <h3 class="text-base font-bold text-slate-900">¿Eliminar factura?</h3>
+            <p id="deleteModalText" class="text-sm text-slate-500 mt-1 mb-5">Esta acción no se puede deshacer.</p>
+            <div class="flex items-center justify-center gap-2">
+                <button onclick="closeDeleteModal()" class="flex-1 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 transition-colors">Cancelar</button>
+                <button onclick="confirmDelete()" class="flex-1 px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 transition-colors">Sí, eliminar</button>
+            </div>
+    <!-- ==================== SCRIPT PRINCIPAL (REALTIME DATABASE + LÓGICA) ==================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getDatabase, ref, push, set, update, remove, onValue } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+
+        // Configuración de Firebase Realtime Database
+        const firebaseConfig = {
+            apiKey: "AIzaSyAcBXy6Y3w0k1PBFo7grEV4iuXZLFrppgQ",
+            authDomain: "facturas-mediclean.firebaseapp.com",
+            databaseURL: "https://facturas-mediclean-default-rtdb.firebaseio.com",
+            projectId: "facturas-mediclean",
+            storageBucket: "facturas-mediclean.firebasestorage.app",
+            messagingSenderId: "183937959194",
+            appId: "1:183937959194:web:c760adb7abd6350e5758a3"
+        };
+
+        let db = null;
+        let dbConnected = false;
+
+        // Estado global de la aplicación
+        let invoices = [];
+        let branchNames = { s1: 'Recoleta', s2: 'Puente Alto' };
+        let currentBranchFilter = 'all';
+        let currentStatusFilter = 'all';
+        let pendingFileData = null; // { dataUrl, name, type }
+        let quickPayFileData = null;
+        let invoiceToDeleteId = null;
+
+        // Formato de moneda chilena (CLP)
+        const formatCLP = (amount) => {
+            return new Intl.NumberFormat('es-CL', {
+                style: 'currency',
+                currency: 'CLP',
+                maximumFractionDigits: 0
+            }).format(Number(amount) || 0);
+        };
+
+        // Formato de fecha DD/MM/AAAA
+        const formatDate = (dateStr) => {
+            if (!dateStr) return '-';
+            const [y, m, d] = dateStr.split('-');
+            if (!y || !m || !d) return dateStr;
+            return `${d}/${m}/${y}`;
+        };
+
+        // Mostrar notificaciones Toast
+        window.showToast = (message, type = 'success') => {
+            const container = document.getElementById('toastContainer');
+            const colors = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                warning: 'bg-amber-500 text-white',
+                info: 'bg-slate-800 text-white'
+            };
+            const icons = {
+                success: 'check-circle-2',
+                error: 'alert-circle',
+                warning: 'alert-triangle',
+                info: 'info'
+            };
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg text-sm font-medium animate-fade-in ${colors[type] || colors.info}`;
+            toast.innerHTML = `<i data-lucide="${icons[type] || 'info'}" class="w-4 h-4 shrink-0"></i><span>${message}</span>`;
+            container.appendChild(toast);
+            lucide.createIcons();
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(8px)';
+                toast.style.transition = 'all 0.2s ease';
+                setTimeout(() => toast.remove(), 200);
+            }, 3500);
+        };
+
+        // Inicialización de Firebase Realtime Database y suscripción a datos
+        function initApp() {
+            lucide.createIcons();
+            const statusEl = document.getElementById('connectionStatus');
+
+            try {
+                const app = initializeApp(firebaseConfig);
+                db = getDatabase(app);
+
+                // Monitorear estado de conexión en tiempo real con .info/connected
+                const connectedRef = ref(db, '.info/connected');
+                onValue(connectedRef, (snap) => {
+                    dbConnected = snap.val() === true;
+                    statusEl.classList.remove('hidden');
+                    if (dbConnected) {
+                        statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500"></span> Sincronizado en la nube';
+                        statusEl.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200';
+                    } else {
+                        statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span> Sin conexión / Error';
+                        statusEl.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200';
+                    }
+                }, (err) => {
+                    console.error('Error verificando conexión:', err);
+                    statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-rose-500"></span> Sin conexión / Error';
+                    statusEl.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200';
+                });
+
+                // Escuchar configuración de nombres de sucursales
+                const settingsRef = ref(db, 'mediclean/config/sucursales');
+                onValue(settingsRef, (snap) => {
+                    if (snap.exists()) {
+                        const data = snap.val();
+                        branchNames.s1 = data.s1 || 'Recoleta';
+                        branchNames.s2 = data.s2 || 'Puente Alto';
+                    } else {
+                        branchNames = { s1: 'Recoleta', s2: 'Puente Alto' };
+                    }
+                    updateBranchLabelsUI();
+                    renderAll();
+                }, (err) => {
+                    console.error('Error escuchando sucursales:', err);
+                });
+
+                // Escuchar colección de facturas en Realtime Database
+                const invoicesRef = ref(db, 'mediclean/facturas');
+                onValue(invoicesRef, (snapshot) => {
+                    const data = snapshot.val();
+                    if (data) {
+                        invoices = Object.keys(data).map(key => ({ id: key, ...data[key] }));
+                        invoices.sort((a, b) => (b.issueDate || '').localeCompare(a.issueDate || ''));
+                    } else {
+                        invoices = [];
+                    }
+                    renderAll();
+                }, (err) => {
+                    console.error('Error escuchando facturas:', err);
+                    statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-rose-500"></span> Sin conexión / Error';
+                    statusEl.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200';
+                    showToast('Error al cargar facturas desde Realtime Database', 'error');
+                });
+
+            } catch (error) {
+                console.error('Error inicializando Firebase:', error);
+                statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-rose-500"></span> Sin conexión / Error';
+                statusEl.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200';
+                showToast('No se pudo conectar a la base de datos', 'error');
+                renderAll();
+            }
+        }
+
+        // Actualizar textos de sucursales en toda la interfaz
+        function updateBranchLabelsUI() {
+            document.getElementById('dashBranch1Name').textContent = branchNames.s1;
+            document.getElementById('dashBranch2Name').textContent = branchNames.s2;
+            document.getElementById('btnBranchS1').textContent = branchNames.s1;
+            document.getElementById('btnBranchS2').textContent = branchNames.s2;
+            document.getElementById('optBranchS1').textContent = branchNames.s1;
+            document.getElementById('optBranchS2').textContent = branchNames.s2;
+        }
+
+        // Renderizar Dashboard + Tabla
+        function renderAll() {
+            updateBranchLabelsUI();
+            renderDashboard();
+            applyFilters();
+        }
+
+        function renderDashboard() {
+            let totalPaid = 0, countPaid = 0;
+            let totalPending = 0, countPending = 0;
+            let s1Paid = 0, s1Pending = 0;
+            let s2Paid = 0, s2Pending = 0;
+
+            invoices.forEach(inv => {
+                const amt = Number(inv.amount) || 0;
+                const isPaid = inv.status === 'pagada';
+                if (isPaid) {
+                    totalPaid += amt;
+                    countPaid++;
+                    if (inv.branch === 's2') s2Paid += amt; else s1Paid += amt;
+                } else {
+                    totalPending += amt;
+                    countPending++;
+                    if (inv.branch === 's2') s2Pending += amt; else s1Pending += amt;
+                }
+            });
+
+            document.getElementById('statTotalPaid').textContent = formatCLP(totalPaid);
+            document.getElementById('statCountPaid').textContent = `${countPaid} ${countPaid === 1 ? 'factura pagada' : 'facturas pagadas'}`;
+            document.getElementById('statTotalPending').textContent = formatCLP(totalPending);
+            document.getElementById('statCountPending').textContent = `${countPending} ${countPending === 1 ? 'factura por pagar' : 'facturas por pagar'}`;
+            document.getElementById('statTotalAmount').textContent = formatCLP(totalPaid + totalPending);
+            document.getElementById('statTotalCount').textContent = `${invoices.length} ${invoices.length === 1 ? 'documento en total' : 'documentos en total'}`;
+            document.getElementById('dashBranch1Stats').textContent = `${formatCLP(s1Paid)} / ${formatCLP(s1Pending)}`;
+            document.getElementById('dashBranch2Stats').textContent = `${formatCLP(s2Paid)} / ${formatCLP(s2Pending)}`;
+        }
+
+        // Filtros
+        window.setBranchFilter = (branch) => {
+            currentBranchFilter = branch;
+            const buttons = {
+                all: document.getElementById('btnBranchAll'),
+                s1: document.getElementById('btnBranchS1'),
+                s2: document.getElementById('btnBranchS2')
+            };
+            Object.entries(buttons).forEach(([key, btn]) => {
+                if (key === branch) {
+                    btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-white text-slate-900 shadow-sm truncate max-w-[120px]';
+                } else {
+                    btn.className = 'px-3 py-1.5 rounded-lg text-xs font-medium transition-all text-slate-600 hover:text-slate-900 truncate max-w-[120px]';
+                }
+            });
+            applyFilters();
+        };
+
+        window.setStatusFilter = (status) => {
+            currentStatusFilter = status;
+            const buttons = {
+                all: document.getElementById('btnStatusAll'),
+                pendiente: document.getElementById('btnStatusPending'),
+                pagada: document.getElementById('btnStatusPaid')
+            };
+            const activeColors = {
+                all: 'text-slate-900',
+                pendiente: 'text-amber-700',
+                pagada: 'text-emerald-700'
+            };
+            Object.entries(buttons).forEach(([key, btn]) => {
+                if (key === status) {
+                    btn.className = `px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-white ${activeColors[key]} shadow-sm`;
+                } else {
+                    btn.className = 'px-3 py-1.5 rounded-lg text-xs font-medium transition-all text-slate-600 hover:text-slate-900';
+                }
+            });
+            applyFilters();
+        };
+
+        window.applyFilters = () => {
+            const search = (document.getElementById('searchInput').value || '').toLowerCase().trim();
+            const status = currentStatusFilter;
+
+            const filtered = invoices.filter(inv => {
+                if (currentBranchFilter !== 'all' && inv.branch !== currentBranchFilter) return false;
+                if (status !== 'all' && inv.status !== status) return false;
+                if (search) {
+                    const num = (inv.number || '').toLowerCase();
+                    const desc = (inv.description || '').toLowerCase();
+                    if (!num.includes(search) && !desc.includes(search)) return false;
+                }
+                return true;
+            });
+
+            renderTable(filtered);
+        };
+
+        function renderTable(list) {
+            const tbody = document.getElementById('invoicesTableBody');
+            const emptyState = document.getElementById('emptyState');
+
+            if (list.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            tbody.innerHTML = list.map(inv => {
+                const isS2 = inv.branch === 's2';
+                const branchBadge = isS2
+                    ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-50 text-purple-700 border border-purple-100">${escapeHtml(branchNames.s2)}</span>`
+                    : `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-sky-50 text-sky-700 border border-sky-100">${escapeHtml(branchNames.s1)}</span>`;
+
+                const isPaid = inv.status === 'pagada';
+                const statusBadge = isPaid
+                    ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200"><i data-lucide="check" class="w-3 h-3"></i>Pagada</span>`
+                    : `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200"><i data-lucide="clock" class="w-3 h-3"></i>Por pagar</span>`;
+
+                const receiptBtn = inv.receiptDataUrl
+                    ? `<button onclick="openPreviewModal('${inv.id}')" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-clinic-50 text-clinic-700 hover:bg-clinic-100 transition-colors border border-clinic-100">
+                            <i data-lucide="paperclip" class="w-3.5 h-3.5"></i> Ver comprobante
+                       </button>`
+                    : `<button onclick="openEditInvoice('${inv.id}')" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-50 text-slate-500 hover:bg-slate-100 hover:text-slate-700 transition-colors border border-slate-200 border-dashed">
+                            <i data-lucide="upload" class="w-3.5 h-3.5"></i> Subir
+                       </button>`;
+
+                const quickPayBtn = !isPaid
+                    ? `<button onclick="openPayModal('${inv.id}')" class="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 transition-colors" title="Marcar como pagada">
+                            <i data-lucide="check-circle" class="w-4 h-4"></i>
+                       </button>`
+                    : '';
+
+                return `
+                    <tr class="hover:bg-slate-50/80 transition-colors group">
+                        <td class="px-5 py-4">
+                            <div class="font-semibold text-slate-900">${escapeHtml(inv.number)}</div>
+                            <div class="text-xs text-slate-500 truncate max-w-[220px]">${escapeHtml(inv.description || 'Sin detalle')}</div>
+                        </td>
+                        <td class="px-5 py-4 whitespace-nowrap">${branchBadge}</td>
+                        <td class="px-5 py-4 whitespace-nowrap">
+                            <div class="text-slate-700 font-medium text-xs">Emisión: ${formatDate(inv.issueDate)}</div>
+                            ${isPaid && inv.paymentDate ? `<div class="text-emerald-600 text-[11px] font-medium mt-0.5">Pagada: ${formatDate(inv.paymentDate)}</div>` : ''}
+                        </td>
+                        <td class="px-5 py-4 whitespace-nowrap text-right font-bold text-slate-900">${formatCLP(inv.amount)}</td>
+                        <td class="px-5 py-4 whitespace-nowrap text-center">${statusBadge}</td>
+                        <td class="px-5 py-4 whitespace-nowrap text-center">${receiptBtn}</td>
+                        <td class="px-5 py-4 whitespace-nowrap text-right">
+                            <div class="inline-flex items-center gap-1">
+                                ${quickPayBtn}
+                                <button onclick="openEditInvoice('${inv.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-clinic-600 hover:bg-clinic-50 transition-colors" title="Editar">
+                                    <i data-lucide="pencil" class="w-4 h-4"></i>
+                                </button>
+                                <button onclick="openDeleteModal('${inv.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors" title="Eliminar">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function escapeHtml(str) {
+            return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[m]));
+        }
+
+        // ==================== GESTIÓN DE ARCHIVOS (COMPROBANTES) ====================
+        window.handleFileSelect = (event, target) => {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const maxSizeBytes = 750 * 1024; // ~750 KB recomendado para documento Firestore
+            if (file.size > maxSizeBytes) {
+                showToast('El archivo supera los 750 KB. Se recomienda comprimirlo para que se guarde correctamente.', 'warning');
+                event.target.value = '';
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const fileObj = {
+                    dataUrl: e.target.result,
+                    name: file.name,
+                    type: file.type
+                };
+                if (target === 'modal') {
+                    pendingFileData = fileObj;
+                    document.getElementById('fileLabelText').textContent = file.name;
+                    document.getElementById('fileSizeText').textContent = `${(file.size / 1024).toFixed(1)} KB • Listo para guardar`;
+                    document.getElementById('removeFileWrapper').classList.remove('hidden');
+                } else {
+                    quickPayFileData = fileObj;
+                    document.getElementById('quickPayFileLabel').textContent = `${file.name} (${(file.size / 1024).toFixed(0)} KB)`;
+                }
+            };
+            reader.readAsDataURL(file);
+        };
+
+        window.clearSelectedFile = () => {
+            pendingFileData = { remove: true };
+            document.getElementById('invFile').value = '';
+            document.getElementById('fileLabelText').textContent = 'Haz clic para adjuntar comprobante';
+            document.getElementById('fileSizeText').textContent = 'Opcional si aún está pendiente';
+            document.getElementById('removeFileWrapper').classList.add('hidden');
+        };
+
+        // ==================== MODAL NUEVA / EDITAR FACTURA ====================
+        window.openInvoiceModal = () => {
+            document.getElementById('invoiceForm').reset();
+            document.getElementById('editInvoiceId').value = '';
+            document.getElementById('invoiceModalTitle').textContent = 'Nueva Factura';
+            document.getElementById('invIssueDate').value = new Date().toISOString().split('T')[0];
+            document.getElementById('invPaymentDate').value = new Date().toISOString().split('T')[0];
+            pendingFileData = null;
+            document.getElementById('fileLabelText').textContent = 'Haz clic para adjuntar comprobante';
+            document.getElementById('fileSizeText').textContent = 'Opcional si aún está pendiente';
+            document.getElementById('removeFileWrapper').classList.add('hidden');
+            togglePaymentFields();
+            document.getElementById('invoiceModal').classList.remove('hidden');
+        };
+
+        window.openEditInvoice = (id) => {
+            const inv = invoices.find(i => i.id === id);
+            if (!inv) return;
+            document.getElementById('editInvoiceId').value = inv.id;
+            document.getElementById('invoiceModalTitle').textContent = `Editar Factura ${inv.number}`;
+            document.getElementById('invNumber').value = inv.number || '';
+            document.getElementById('invBranch').value = inv.branch || 's1';
+            document.getElementById('invAmount').value = inv.amount || '';
+            document.getElementById('invIssueDate').value = inv.issueDate || '';
+            document.getElementById('invDesc').value = inv.description || '';
+            document.getElementById('invStatus').value = inv.status || 'pendiente';
+            document.getElementById('invPaymentDate').value = inv.paymentDate || new Date().toISOString().split('T')[0];
+            pendingFileData = null;
+            document.getElementById('invFile').value = '';
+
+            if (inv.receiptDataUrl) {
+                document.getElementById('fileLabelText').textContent = inv.receiptName || 'Comprobante adjunto';
+                document.getElementById('fileSizeText').textContent = 'Archivo guardado • Haz clic para reemplazar';
+                document.getElementById('removeFileWrapper').classList.remove('hidden');
+            } else {
+                document.getElementById('fileLabelText').textContent = 'Haz clic para adjuntar comprobante';
+                document.getElementById('fileSizeText').textContent = 'Sin archivo adjunto';
+                document.getElementById('removeFileWrapper').classList.add('hidden');
+            }
+
+            togglePaymentFields();
+            document.getElementById('invoiceModal').classList.remove('hidden');
+        };
+
+        window.closeInvoiceModal = () => {
+            document.getElementById('invoiceModal').classList.add('hidden');
+        };
+
+        window.togglePaymentFields = () => {
+            const isPaid = document.getElementById('invStatus').value === 'pagada';
+            document.getElementById('paymentDateWrapper').classList.toggle('hidden', !isPaid);
+        };
+
+        window.handleInvoiceSubmit = async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('saveInvoiceBtn');
+            btn.disabled = true;
+
+            const editId = document.getElementById('editInvoiceId').value;
+            const status = document.getElementById('invStatus').value;
+
+            const payload = {
+                number: document.getElementById('invNumber').value.trim(),
+                branch: document.getElementById('invBranch').value,
+                amount: Number(document.getElementById('invAmount').value),
+                issueDate: document.getElementById('invIssueDate').value,
+                description: document.getElementById('invDesc').value.trim(),
+                status,
+                paymentDate: status === 'pagada' ? document.getElementById('invPaymentDate').value : '',
+                updatedAt: new Date().toISOString()
+            };
+
+            if (pendingFileData) {
+                if (pendingFileData.remove) {
+                    payload.receiptDataUrl = '';
+                    payload.receiptName = '';
+                    payload.receiptType = '';
+                } else {
+                    payload.receiptDataUrl = pendingFileData.dataUrl;
+                    payload.receiptName = pendingFileData.name;
+                    payload.receiptType = pendingFileData.type;
+                }
+            }
+
+            try {
+                if (db) {
+                    if (editId) {
+                        const invoiceRef = ref(db, `mediclean/facturas/${editId}`);
+                        await update(invoiceRef, payload);
+                        showToast('Factura actualizada correctamente');
+                    } else {
+                        payload.createdAt = new Date().toISOString();
+                        const newRef = push(ref(db, 'mediclean/facturas'));
+                        await set(newRef, payload);
+                        showToast('Factura registrada con éxito');
+                    }
+                } else {
+                    if (editId) {
+                        const idx = invoices.findIndex(i => i.id === editId);
+                        if (idx > -1) invoices[idx] = { ...invoices[idx], ...payload };
+                    } else {
+                        invoices.unshift({ id: 'local_' + Date.now(), ...payload });
+                    }
+                    renderAll();
+                    showToast('Factura guardada localmente (Sin conexión)', 'warning');
+                }
+                closeInvoiceModal();
+            } catch (err) {
+                console.error(err);
+                showToast('Error al guardar la factura. Verifica el tamaño del comprobante.', 'error');
+            } finally {
+                btn.disabled = false;
+            }
+        };
+
+        // ==================== MODAL: PAGO RÁPIDO ====================
+        window.openPayModal = (id) => {
+            const inv = invoices.find(i => i.id === id);
+            if (!inv) return;
+            quickPayFileData = null;
+            document.getElementById('payInvoiceId').value = id;
+            document.getElementById('payInvoiceInfo').innerHTML = `<strong>${escapeHtml(inv.number)}</strong> — ${formatCLP(inv.amount)} (${escapeHtml(branchNames[inv.branch] || 'Sucursal 1')})`;
+            document.getElementById('quickPayDate').value = new Date().toISOString().split('T')[0];
+            document.getElementById('quickPayFile').value = '';
+            document.getElementById('quickPayFileLabel').textContent = 'Seleccionar imagen o PDF';
+            document.getElementById('payModal').classList.remove('hidden');
+        };
+
+        window.closePayModal = () => {
+            document.getElementById('payModal').classList.add('hidden');
+        };
+
+        window.handleQuickPay = async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('payInvoiceId').value;
+            const paymentDate = document.getElementById('quickPayDate').value;
+            const updatePayload = {
+                status: 'pagada',
+                paymentDate,
+                updatedAt: new Date().toISOString()
+            };
+            if (quickPayFileData) {
+                updatePayload.receiptDataUrl = quickPayFileData.dataUrl;
+                updatePayload.receiptName = quickPayFileData.name;
+                updatePayload.receiptType = quickPayFileData.type;
+            }
+
+            try {
+                if (db) {
+                    const invoiceRef = ref(db, `mediclean/facturas/${id}`);
+                    await update(invoiceRef, updatePayload);
+                } else {
+                    const idx = invoices.findIndex(i => i.id === id);
+                    if (idx > -1) invoices[idx] = { ...invoices[idx], ...updatePayload };
+                    renderAll();
+                }
+                showToast('Factura marcada como pagada');
+                closePayModal();
+            } catch (err) {
+                console.error(err);
+                showToast('Error al registrar el pago', 'error');
+            }
+        };
+
+        // ==================== MODAL: VISTA PREVIA ====================
+        window.openPreviewModal = (id) => {
+            const inv = invoices.find(i => i.id === id);
+            if (!inv || !inv.receiptDataUrl) return;
+            document.getElementById('previewSubtitle').textContent = `Factura ${inv.number} • ${inv.receiptName || 'comprobante'}`;
+            const dlLink = document.getElementById('downloadReceiptLink');
+            dlLink.href = inv.receiptDataUrl;
+            dlLink.download = inv.receiptName || `comprobante-${inv.number}`;
+
+            const content = document.getElementById('previewContent');
+            if ((inv.receiptType || '').includes('pdf') || inv.receiptDataUrl.startsWith('data:application/pdf')) {
+                content.innerHTML = `<iframe src="${inv.receiptDataUrl}" class="w-full h-[65vh] rounded-xl bg-white border border-slate-200"></iframe>`;
+            } else {
+                content.innerHTML = `<img src="${inv.receiptDataUrl}" alt="Comprobante de pago" class="max-h-[68vh] w-auto rounded-xl shadow-md object-contain bg-white">`;
+            }
+            document.getElementById('previewModal').classList.remove('hidden');
+        };
+
+        window.closePreviewModal = () => {
+            document.getElementById('previewModal').classList.add('hidden');
+            document.getElementById('previewContent').innerHTML = '';
+        };
+
+        // ==================== MODAL: CONFIGURACIÓN ====================
+        window.openSettingsModal = () => {
+            document.getElementById('cfgBranch1').value = branchNames.s1;
+            document.getElementById('cfgBranch2').value = branchNames.s2;
+            document.getElementById('settingsModal').classList.remove('hidden');
+        };
+
+        window.closeSettingsModal = () => {
+            document.getElementById('settingsModal').classList.add('hidden');
+        };
+
+        window.saveSettings = async (e) => {
+            e.preventDefault();
+            const s1 = document.getElementById('cfgBranch1').value.trim() || 'Recoleta';
+            const s2 = document.getElementById('cfgBranch2').value.trim() || 'Puente Alto';
+            try {
+                if (db) {
+                    const settingsRef = ref(db, 'mediclean/config/sucursales');
+                    await set(settingsRef, { s1, s2 });
+                } else {
+                    branchNames = { s1, s2 };
+                    renderAll();
+                }
+                showToast('Nombres de sucursales actualizados');
+                closeSettingsModal();
+            } catch (err) {
+                console.error(err);
+                showToast('Error al guardar la configuración', 'error');
+            }
+        };
+
+        // ==================== MODAL: ELIMINAR ====================
+        window.openDeleteModal = (id) => {
+            const inv = invoices.find(i => i.id === id);
+            if (!inv) return;
+            invoiceToDeleteId = id;
+            document.getElementById('deleteModalText').textContent = `Se eliminará la factura ${inv.number} por ${formatCLP(inv.amount)}. Esta acción no se puede deshacer.`;
+            document.getElementById('deleteModal').classList.remove('hidden');
+        };
+
+        window.closeDeleteModal = () => {
+            invoiceToDeleteId = null;
+            document.getElementById('deleteModal').classList.add('hidden');
+        };
+
+        window.confirmDelete = async () => {
+            if (!invoiceToDeleteId) return;
+            try {
+                if (db) {
+                    await remove(ref(db, `mediclean/facturas/${invoiceToDeleteId}`));
+                } else {
+                    invoices = invoices.filter(i => i.id !== invoiceToDeleteId);
+                    renderAll();
+                }
+                showToast('Factura eliminada correctamente');
+                closeDeleteModal();
+            } catch (err) {
+                console.error(err);
+                showToast('Error al eliminar la factura', 'error');
+            }
+        };
+
+        window.addEventListener('load', initApp);
+    </script>
+</body>
+</html>
